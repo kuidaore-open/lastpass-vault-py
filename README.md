@@ -1,6 +1,6 @@
 # LastPass Vault Py
 
-A clean, Pythonic wrapper for the [LastPass CLI (`lpass`)](https://github.com/lastpass/lastpass-cli).
+An unoffical, Pythonic wrapper for the [LastPass CLI (`lpass`)](https://github.com/lastpass/lastpass-cli).
 
 > **Disclaimer:** This project is an unofficial, community-driven tool. It is not affiliated with, maintained, or endorsed by LastPass. The author makes no claims to the LastPass name, brand, trademarks, or intellectual property.
 

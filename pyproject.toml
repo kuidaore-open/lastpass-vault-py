@@ -8,7 +8,7 @@ version = "0.1.0"
 authors = [
   { name="Paul Engler", email="kuidaore-open@kuidaore.ninja" },
 ]
-description = "An unofficial, clean Python wrapper for the LastPass CLI (lpass)."
+description = "An unofficial Python wrapper for the LastPass CLI (lpass)."
 readme = "README.md"
 requires-python = ">=3.7"
 classifiers = [
