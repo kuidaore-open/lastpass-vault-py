@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lastpass-vault-py"
+version = "0.1.0"
+authors = [
+  { name="Paul Engler", email="kuidaore-open@kuidaore.ninja" },
+]
+description = "An unofficial, clean Python wrapper for the LastPass CLI (lpass)."
+readme = "README.md"
+requires-python = ">=3.7"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+    "Operating System :: OS Independent",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-cov",
+    "ruff",
+]
+
+[project.urls]
+"Homepage" = "https://github.com/kuidaore-open/lastpass-vault-py"
+"Bug Tracker" = "https://github.com/kuidaore-open/lastpass-vault-py/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
