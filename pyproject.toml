@@ -4,16 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lastpass-vault-py"
-version = "0.1.0"
+version = "0.2.5"
 authors = [
   { name="Paul Engler", email="kuidaore-open@kuidaore.ninja" },
 ]
 description = "An unofficial Python wrapper for the LastPass CLI (lpass)."
 readme = "README.md"
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.7"
+license = "GPL-3.0-only"
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
     "Operating System :: OS Independent",
 ]
 dependencies = []
@@ -23,6 +24,10 @@ dev = [
     "pytest>=7.0",
     "pytest-cov",
     "ruff",
+    "zxcvbn",
+]
+strength = [
+    "zxcvbn",
 ]
 
 [project.urls]
@@ -31,6 +36,9 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"lastpass_vault.wordlists" = ["*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

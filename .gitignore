@@ -179,3 +179,4 @@ cython_debug/
 .pypirc
 
 GEMINI.md
+src/lastpass_vault/__init__.py
