@@ -874,3 +874,261 @@ def test_import_vault_failure(vault):
 def test_import_vault_invalid_sync(vault):
     with pytest.raises(ValueError):
         vault.import_vault("csv", sync="bad")
+
+
+# ===========================================================================
+# list_items — modified_only
+# ===========================================================================
+
+def test_list_items_modified_only(vault):
+    mock_output = "123|Site A|userA"
+    with patch.object(LastPassVault, "_run_command") as mock_run_cmd:
+        mock_run_cmd.return_value = mock_output
+        items = vault.list_items(modified_only=True)
+        args, _ = mock_run_cmd.call_args
+        assert "-m" in args[0]
+        assert len(items) == 1
+
+
+# ===========================================================================
+# add — note_type
+# ===========================================================================
+
+def test_add_with_note_type(vault):
+    with patch.object(LastPassVault, "_run_command") as mock_run_cmd:
+        mock_run_cmd.return_value = ""
+        vault.add("Personal/SSH Key", note_type="SSH Key")
+        args, _ = mock_run_cmd.call_args
+        assert "--note-type=SSH Key" in args[0]
+
+
+def test_add_without_note_type_omits_flag(vault):
+    with patch.object(LastPassVault, "_run_command") as mock_run_cmd:
+        mock_run_cmd.return_value = ""
+        vault.add("Work/Email")
+        args, _ = mock_run_cmd.call_args
+        assert not any(a.startswith("--note-type") for a in args[0])
+
+
+# ===========================================================================
+# _show_match_args
+# ===========================================================================
+
+def test_show_match_args_basic_regexp(vault):
+    assert vault._show_match_args(basic_regexp=True, fixed_strings=False) == ["--basic-regexp"]
+
+
+def test_show_match_args_fixed_strings(vault):
+    assert vault._show_match_args(basic_regexp=False, fixed_strings=True) == ["--fixed-strings"]
+
+
+def test_show_match_args_neither(vault):
+    assert vault._show_match_args(basic_regexp=False, fixed_strings=False) == []
+
+
+def test_show_match_args_both_raises(vault):
+    with pytest.raises(ValueError, match="mutually exclusive"):
+        vault._show_match_args(basic_regexp=True, fixed_strings=True)
+
+
+# ===========================================================================
+# get_password — clip / quiet / regexp flags
+# ===========================================================================
+
+def test_get_password_with_clip(vault):
+    with patch.object(LastPassVault, "_run_command") as mock_run_cmd:
+        mock_run_cmd.return_value = "s3cret"
+        vault.get_password("123", clip=True)
+        args, _ = mock_run_cmd.call_args
+        assert "--clip" in args[0]
+
+
+def test_get_password_with_quiet(vault):
+    with patch.object(LastPassVault, "_run_command") as mock_run_cmd:
+        mock_run_cmd.return_value = ""
+        vault.get_password("123", quiet=True)
+        args, _ = mock_run_cmd.call_args
+        assert "--quiet" in args[0]
+
+
+def test_get_password_with_basic_regexp(vault):
+    with patch.object(LastPassVault, "_run_command") as mock_run_cmd:
+        mock_run_cmd.return_value = "s3cret"
+        vault.get_password("Work.*", basic_regexp=True)
+        args, _ = mock_run_cmd.call_args
+        assert "--basic-regexp" in args[0]
+
+
+def test_get_password_with_fixed_strings(vault):
+    with patch.object(LastPassVault, "_run_command") as mock_run_cmd:
+        mock_run_cmd.return_value = "s3cret"
+        vault.get_password("Work/Email", fixed_strings=True)
+        args, _ = mock_run_cmd.call_args
+        assert "--fixed-strings" in args[0]
+
+
+def test_get_password_basic_regexp_and_fixed_strings_raises(vault):
+    with pytest.raises(ValueError, match="mutually exclusive"):
+        vault.get_password("123", basic_regexp=True, fixed_strings=True)
+
+
+# ===========================================================================
+# get_url — clip / quiet / regexp flags
+# ===========================================================================
+
+def test_get_url_with_clip(vault):
+    with patch.object(LastPassVault, "_run_command") as mock_run_cmd:
+        mock_run_cmd.return_value = "https://example.com"
+        vault.get_url("123", clip=True)
+        args, _ = mock_run_cmd.call_args
+        assert "--clip" in args[0]
+
+
+def test_get_url_with_basic_regexp(vault):
+    with patch.object(LastPassVault, "_run_command") as mock_run_cmd:
+        mock_run_cmd.return_value = "https://example.com"
+        vault.get_url("Work.*", basic_regexp=True)
+        args, _ = mock_run_cmd.call_args
+        assert "--basic-regexp" in args[0]
+
+
+def test_get_url_basic_regexp_and_fixed_strings_raises(vault):
+    with pytest.raises(ValueError, match="mutually exclusive"):
+        vault.get_url("123", basic_regexp=True, fixed_strings=True)
+
+
+# ===========================================================================
+# get_notes — clip / quiet / regexp flags
+# ===========================================================================
+
+def test_get_notes_with_clip(vault):
+    with patch.object(LastPassVault, "_run_command") as mock_run_cmd:
+        mock_run_cmd.return_value = "some notes"
+        vault.get_notes("123", clip=True)
+        args, _ = mock_run_cmd.call_args
+        assert "--clip" in args[0]
+
+
+def test_get_notes_with_basic_regexp(vault):
+    with patch.object(LastPassVault, "_run_command") as mock_run_cmd:
+        mock_run_cmd.return_value = "some notes"
+        vault.get_notes("Work.*", basic_regexp=True)
+        args, _ = mock_run_cmd.call_args
+        assert "--basic-regexp" in args[0]
+
+
+def test_get_notes_basic_regexp_and_fixed_strings_raises(vault):
+    with pytest.raises(ValueError, match="mutually exclusive"):
+        vault.get_notes("123", basic_regexp=True, fixed_strings=True)
+
+
+# ===========================================================================
+# get_field — clip / quiet / regexp flags
+# ===========================================================================
+
+def test_get_field_with_clip(vault):
+    with patch.object(LastPassVault, "_run_command") as mock_run_cmd:
+        mock_run_cmd.return_value = "value"
+        vault.get_field("123", "pin", clip=True)
+        args, _ = mock_run_cmd.call_args
+        assert "--clip" in args[0]
+
+
+def test_get_field_with_basic_regexp(vault):
+    with patch.object(LastPassVault, "_run_command") as mock_run_cmd:
+        mock_run_cmd.return_value = "value"
+        vault.get_field("Work.*", "pin", basic_regexp=True)
+        args, _ = mock_run_cmd.call_args
+        assert "--basic-regexp" in args[0]
+
+
+def test_get_field_basic_regexp_and_fixed_strings_raises(vault):
+    with pytest.raises(ValueError, match="mutually exclusive"):
+        vault.get_field("123", "pin", basic_regexp=True, fixed_strings=True)
+
+
+# ===========================================================================
+# get_item_json — regexp flags
+# ===========================================================================
+
+def test_get_item_json_with_basic_regexp(vault):
+    with patch.object(LastPassVault, "_run_command") as mock_run_cmd:
+        mock_run_cmd.return_value = "[]"
+        vault.get_item_json("Work.*", basic_regexp=True)
+        args, _ = mock_run_cmd.call_args
+        assert "--basic-regexp" in args[0]
+
+
+def test_get_item_json_with_fixed_strings(vault):
+    with patch.object(LastPassVault, "_run_command") as mock_run_cmd:
+        mock_run_cmd.return_value = "[]"
+        vault.get_item_json("Work/Email", fixed_strings=True)
+        args, _ = mock_run_cmd.call_args
+        assert "--fixed-strings" in args[0]
+
+
+def test_get_item_json_basic_regexp_and_fixed_strings_raises(vault):
+    with pytest.raises(ValueError, match="mutually exclusive"):
+        vault.get_item_json("123", basic_regexp=True, fixed_strings=True)
+
+
+# ===========================================================================
+# get_item_details — regexp flags
+# ===========================================================================
+
+def test_get_item_details_with_basic_regexp(vault):
+    with patch.object(LastPassVault, "_run_command") as mock_run_cmd:
+        mock_run_cmd.return_value = "Key: Value"
+        vault.get_item_details("Work.*", basic_regexp=True)
+        args, _ = mock_run_cmd.call_args
+        assert "--basic-regexp" in args[0]
+
+
+def test_get_item_details_with_fixed_strings(vault):
+    with patch.object(LastPassVault, "_run_command") as mock_run_cmd:
+        mock_run_cmd.return_value = "Key: Value"
+        vault.get_item_details("Work/Email", fixed_strings=True)
+        args, _ = mock_run_cmd.call_args
+        assert "--fixed-strings" in args[0]
+
+
+def test_get_item_details_basic_regexp_and_fixed_strings_raises(vault):
+    with pytest.raises(ValueError, match="mutually exclusive"):
+        vault.get_item_details("123", basic_regexp=True, fixed_strings=True)
+
+
+# ===========================================================================
+# get_attachment
+# ===========================================================================
+
+def test_get_attachment_success(vault):
+    with patch.object(LastPassVault, "_run_command") as mock_run_cmd:
+        mock_run_cmd.return_value = "attachment content"
+        result = vault.get_attachment("123", "1234567890-1")
+        assert result == "attachment content"
+        args, _ = mock_run_cmd.call_args
+        assert "show" in args[0]
+        assert "--attach=1234567890-1" in args[0]
+        assert "123" in args[0]
+
+
+def test_get_attachment_with_clip(vault):
+    with patch.object(LastPassVault, "_run_command") as mock_run_cmd:
+        mock_run_cmd.return_value = "content"
+        vault.get_attachment("123", "1234567890-1", clip=True)
+        args, _ = mock_run_cmd.call_args
+        assert "--clip" in args[0]
+
+
+def test_get_attachment_with_quiet(vault):
+    with patch.object(LastPassVault, "_run_command") as mock_run_cmd:
+        mock_run_cmd.return_value = ""
+        vault.get_attachment("123", "1234567890-1", quiet=True)
+        args, _ = mock_run_cmd.call_args
+        assert "--quiet" in args[0]
+
+
+def test_get_attachment_failure(vault):
+    with patch.object(LastPassVault, "_run_command") as mock_run_cmd:
+        mock_run_cmd.side_effect = LastPassError("Not found")
+        assert vault.get_attachment("999", "1234567890-1") is None

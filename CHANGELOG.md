@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.3.0] - 2026-03-28
+
+### Removed
+- **Passphrase generation** (`generate_passphrase`, `passphrase_entropy`,
+  `check_passphrase_strength`, `PassphraseStrength`, all separator/wordlist
+  constants) — these were not part of the `lpass` CLI and do not belong in a
+  wrapper library. Applications that need passphrase generation should implement
+  it directly using `secrets.choice` and an EFF wordlist.
+- Bundled EFF Diceware wordlists (`src/lastpass_vault/wordlists/`).
+- `strength` optional dependency (`zxcvbn`) and `zxcvbn` dev dependency.
+- `tests/test_passphrase.py`.
+
+---
+
 ## [0.2.5] - 2026-03-25
 
 ### Changed

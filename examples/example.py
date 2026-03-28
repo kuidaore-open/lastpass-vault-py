@@ -18,21 +18,7 @@ SECURITY NOTES:
   is not echoed to the terminal.
 """
 
-from lastpass_vault import (
-    LastPassVault,
-    LastPassError,
-    generate_passphrase,
-    passphrase_entropy,
-    check_passphrase_strength,
-    WORDLIST_LARGE,
-    WORDLIST_SHORT1,
-    WORDLIST_SHORT2,
-    SEP_SPACE,
-    SEP_SLASH,
-    SEP_TILDE,
-    SEP_NONE,
-    SEP_DASH,
-)
+from lastpass_vault import LastPassVault, LastPassError
 import argparse
 import getpass
 import sys
@@ -353,129 +339,6 @@ def demo_generate(vault: LastPassVault, keep: bool = False) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Passphrase generation and strength assessment
-# ---------------------------------------------------------------------------
-
-def demo_passphrase(vault: LastPassVault, keep: bool = False) -> None:
-    section("Passphrase Generation and Strength Assessment")
-
-    # --- Basic generation ---------------------------------------------------
-    info("Default: 6 words from the EFF large list, dash-separated.")
-    phrase = generate_passphrase()
-    bits   = passphrase_entropy()
-    ok(f"Passphrase generated (not displayed) — {bits:.1f} bits of entropy.")
-
-    # --- Wordlist comparison ------------------------------------------------
-    info("")
-    info("Wordlist comparison (entropy per word):")
-    for name, label in (
-        (WORDLIST_LARGE,  "large  (7 776 words, ~12.9 bits/word)"),
-        (WORDLIST_SHORT1, "short1 (1 296 words, ~10.3 bits/word)"),
-        (WORDLIST_SHORT2, "short2 (1 296 words, unique 3-char prefixes)"),
-    ):
-        e = passphrase_entropy(num_words=6, wordlist=name)
-        info(f"  {label:<45} 6 words = {e:.1f} bits")
-
-    # --- Site-requirement affordances --------------------------------------
-    info("")
-    info("Meeting common site requirements (uppercase + digit + symbol):")
-
-    # Each option is shown with its entropy cost/benefit.
-    configs = [
-        dict(num_words=5, capitalize="none",   num_digits=0, num_special=0,
-             label="5 words, no extras"),
-        dict(num_words=5, capitalize="first",  num_digits=0, num_special=0,
-             label="5 words, first word capitalised (deterministic, +0 bits)"),
-        dict(num_words=5, capitalize="random", num_digits=0, num_special=0,
-             label="5 words, random word capitalised (+log2(5) ≈ 2.3 bits)"),
-        dict(num_words=5, capitalize="first",  num_digits=1, num_special=0,
-             label="5 words + 1 digit at random position"),
-        dict(num_words=5, capitalize="first",  num_digits=1, num_special=1,
-             label="5 words + 1 digit + 1 symbol (default symbol set)"),
-        dict(num_words=5, capitalize="first",  num_digits=1, num_special=1,
-             special_char_set="!@#$",
-             label="5 words + 1 digit + 1 symbol (restricted symbol set)"),
-    ]
-
-    for cfg in configs:
-        label = cfg.pop("label")
-        e = passphrase_entropy(**cfg)
-        nist = "NIST ok" if e >= 80 else "below 80 bits"
-        info(f"  {e:5.1f} bits  [{nist}]  {label}")
-
-    # --- Separator options --------------------------------------------------
-    info("")
-    info("Separator options — use named constants to avoid conflicts with special chars:")
-    info("  Safe with DEFAULT_SPECIAL_CHARS (no overlap): SEP_SPACE, SEP_SLASH, SEP_TILDE, SEP_NONE")
-    info("  Conflicts when num_special > 0:               SEP_DASH ('-'), SEP_DOT ('.')")
-    for sep, label in (
-        (SEP_SPACE, "SEP_SPACE (default)"),
-        (SEP_SLASH, "SEP_SLASH"),
-        (SEP_TILDE, "SEP_TILDE"),
-        (SEP_NONE,  "SEP_NONE"),
-        (SEP_DASH,  "SEP_DASH  (no num_special)"),
-    ):
-        p = generate_passphrase(num_words=4, separator=sep,
-                                capitalize="none", num_digits=0, num_special=0)
-        # Show length only — never print a real credential in a demo.
-        info(f"  {label:<30} length={len(p)} chars")
-
-    # --- Strength assessment ------------------------------------------------
-    info("")
-    info("Strength assessment for a NIST-compliant configuration:")
-
-    phrase = generate_passphrase(num_words=6, capitalize="first",
-                                 num_digits=1, num_special=1)
-    bits   = passphrase_entropy(num_words=6, capitalize="first",
-                                num_digits=1, num_special=1)
-    result = check_passphrase_strength(phrase, entropy_bits=bits)
-
-    ok(f"Entropy : {result.entropy_bits:.1f} bits ({result.entropy_rating})")
-    ok(f"NIST compliant (≥80 bits): {result.nist_compliant}")
-
-    if result.zxcvbn_available:
-        ok(f"zxcvbn score : {result.zxcvbn_score}/4 ({result.zxcvbn_score_label})")
-        if result.zxcvbn_crack_times:
-            for scenario, display in result.zxcvbn_crack_times.items():
-                info(f"  {scenario:<45} {display}")
-        if result.zxcvbn_warning:
-            warn(f"zxcvbn warning : {result.zxcvbn_warning}")
-        if result.zxcvbn_suggestions:
-            for suggestion in result.zxcvbn_suggestions:
-                info(f"  suggestion: {suggestion}")
-        if result.zxcvbn_note:
-            warn(f"Note : {result.zxcvbn_note}")
-    else:
-        info("zxcvbn not installed — install with: pip install lastpass-vault-py[strength]")
-
-    # --- Store a generated passphrase in the vault -------------------------
-    info("")
-    proceed = input("  Store a generated passphrase as a vault entry? [y/N]: ").strip().lower()
-    if proceed == "y":
-        entry_name = "lastpass-vault-py/passphrase-demo"
-        phrase = generate_passphrase(num_words=6, capitalize="first",
-                                     num_digits=1, num_special=1)
-        # The passphrase goes into the template, which is passed via stdin —
-        # never via command-line arguments.
-        template = (
-            f"Username: demo-user\n"
-            f"Password: {phrase}\n"
-            f"URL: https://example.com\n"
-            f"Notes: Generated by lastpass-vault-py passphrase demo."
-        )
-        if vault.add(entry_name, template=template):
-            ok(f"Passphrase stored in '{entry_name}' (not displayed).")
-            if keep:
-                info("--keep specified: leaving passphrase entry in the vault.")
-            elif purge_by_name(vault, entry_name):
-                ok(f"Cleaned up '{entry_name}'.")
-            else:
-                warn(f"Could not remove '{entry_name}' — remove it manually via the LastPass UI.")
-        else:
-            fail("Failed to store passphrase entry.")
-
-
-# ---------------------------------------------------------------------------
 # Export and import
 # ---------------------------------------------------------------------------
 
@@ -537,7 +400,6 @@ def main() -> None:
     demo_retrieve(vault)
     demo_add_and_edit(vault, keep=args.keep)
     demo_generate(vault, keep=args.keep)
-    demo_passphrase(vault, keep=args.keep)
     demo_export_import(vault)
 
     section("Done")

@@ -3,23 +3,6 @@ import json
 import logging
 from typing import Any, Dict, List, Optional
 
-from lastpass_vault.passphrase import (  # noqa: F401
-    generate_passphrase,
-    passphrase_entropy,
-    check_passphrase_strength,
-    PassphraseStrength,
-    DEFAULT_SPECIAL_CHARS,
-    WORDLIST_LARGE,
-    WORDLIST_SHORT1,
-    WORDLIST_SHORT2,
-    SEP_SPACE,
-    SEP_SLASH,
-    SEP_TILDE,
-    SEP_NONE,
-    SEP_DASH,
-    SEP_DOT,
-    SAFE_SEPARATORS,
-)
 
 class LastPassError(Exception):
     """Base exception for LastPass operations."""
@@ -67,6 +50,24 @@ class LastPassVault:
             raise ValueError(
                 f"sync must be one of {sorted(self._VALID_SYNC)!r}; got {sync!r}"
             )
+
+    def _show_match_args(self, basic_regexp: bool, fixed_strings: bool) -> List[str]:
+        """Return the name-matching flag(s) for a lpass show command.
+
+        Raises:
+            ValueError: If both basic_regexp and fixed_strings are True, since
+                lpass only accepts one matching mode at a time.
+        """
+        if basic_regexp and fixed_strings:
+            raise ValueError(
+                "basic_regexp and fixed_strings are mutually exclusive; "
+                "pass at most one."
+            )
+        if basic_regexp:
+            return ["--basic-regexp"]
+        if fixed_strings:
+            return ["--fixed-strings"]
+        return []
 
     # ------------------------------------------------------------------
     # Authentication
@@ -182,13 +183,15 @@ class LastPassVault:
 
     def list_items(self, group: Optional[str] = None,
                    long: bool = False,
-                   last_touch: bool = False) -> List[Dict[str, str]]:
+                   last_touch: bool = False,
+                   modified_only: bool = False) -> List[Dict[str, str]]:
         """List vault entries.
 
         Args:
             group: If provided, restrict the listing to this group name.
             long: Include the last-modification timestamp (GMT) for each entry.
             last_touch: Include the last-touch timestamp (GMT) for each entry.
+            modified_only: Only return entries modified since the last sync.
 
         Returns:
             A list of dicts. Each dict always contains "id", "name", and
@@ -202,6 +205,8 @@ class LastPassVault:
             fmt += "|%aU"
 
         args = ["ls", "--format", fmt]
+        if modified_only:
+            args.append("-m")
         if group is not None:
             args.append(group)
 
@@ -244,44 +249,153 @@ class LastPassVault:
     # Retrieving item data
     # ------------------------------------------------------------------
 
-    def get_password(self, item_name_or_id: str) -> Optional[str]:
-        """Retrieve the password for a specific item."""
+    def get_password(self, item_name_or_id: str,
+                     clip: bool = False,
+                     quiet: bool = False,
+                     basic_regexp: bool = False,
+                     fixed_strings: bool = False) -> Optional[str]:
+        """Retrieve the password for a specific item.
+
+        Args:
+            item_name_or_id: Item name or numeric ID.
+            clip: Copy the password to the system clipboard.
+                NOTE: Clipboard contents may be readable by other processes.
+            quiet: Suppress printed output (useful with clip=True).
+            basic_regexp: Treat item_name_or_id as a basic regular expression.
+            fixed_strings: Treat item_name_or_id as a literal fixed string.
+        """
         try:
-            return self._run_command(["show", "--password", item_name_or_id])
+            args = ["show", "--password"]
+            if clip:
+                args.append("--clip")
+            if quiet:
+                args.append("--quiet")
+            args.extend(self._show_match_args(basic_regexp, fixed_strings))
+            args.append(item_name_or_id)
+            return self._run_command(args)
         except LastPassError:
             return None
 
-    def get_url(self, item_name_or_id: str) -> Optional[str]:
-        """Retrieve the URL for a specific item."""
+    def get_url(self, item_name_or_id: str,
+                clip: bool = False,
+                quiet: bool = False,
+                basic_regexp: bool = False,
+                fixed_strings: bool = False) -> Optional[str]:
+        """Retrieve the URL for a specific item.
+
+        Args:
+            item_name_or_id: Item name or numeric ID.
+            clip: Copy the URL to the system clipboard.
+            quiet: Suppress printed output (useful with clip=True).
+            basic_regexp: Treat item_name_or_id as a basic regular expression.
+            fixed_strings: Treat item_name_or_id as a literal fixed string.
+        """
         try:
-            return self._run_command(["show", "--url", item_name_or_id])
+            args = ["show", "--url"]
+            if clip:
+                args.append("--clip")
+            if quiet:
+                args.append("--quiet")
+            args.extend(self._show_match_args(basic_regexp, fixed_strings))
+            args.append(item_name_or_id)
+            return self._run_command(args)
         except LastPassError:
             return None
 
-    def get_notes(self, item_name_or_id: str) -> Optional[str]:
-        """Retrieve the secure notes for a specific item."""
+    def get_notes(self, item_name_or_id: str,
+                  clip: bool = False,
+                  quiet: bool = False,
+                  basic_regexp: bool = False,
+                  fixed_strings: bool = False) -> Optional[str]:
+        """Retrieve the secure notes for a specific item.
+
+        Args:
+            item_name_or_id: Item name or numeric ID.
+            clip: Copy the notes to the system clipboard.
+            quiet: Suppress printed output (useful with clip=True).
+            basic_regexp: Treat item_name_or_id as a basic regular expression.
+            fixed_strings: Treat item_name_or_id as a literal fixed string.
+        """
         try:
-            return self._run_command(["show", "--notes", item_name_or_id])
+            args = ["show", "--notes"]
+            if clip:
+                args.append("--clip")
+            if quiet:
+                args.append("--quiet")
+            args.extend(self._show_match_args(basic_regexp, fixed_strings))
+            args.append(item_name_or_id)
+            return self._run_command(args)
         except LastPassError:
             return None
 
-    def get_field(self, item_name_or_id: str, field_name: str) -> Optional[str]:
+    def get_field(self, item_name_or_id: str, field_name: str,
+                  clip: bool = False,
+                  quiet: bool = False,
+                  basic_regexp: bool = False,
+                  fixed_strings: bool = False) -> Optional[str]:
         """Retrieve the value of a named custom field for a specific item.
 
         The field name is embedded in a single argv token (--field=<name>)
         rather than as a separate argument, so whitespace or special characters
         in field_name cannot split into additional lpass flags.
+
+        Args:
+            item_name_or_id: Item name or numeric ID.
+            field_name: Name of the custom field to retrieve.
+            clip: Copy the field value to the system clipboard.
+            quiet: Suppress printed output (useful with clip=True).
+            basic_regexp: Treat item_name_or_id as a basic regular expression.
+            fixed_strings: Treat item_name_or_id as a literal fixed string.
         """
         try:
-            return self._run_command(
-                ["show", f"--field={field_name}", item_name_or_id]
-            )
+            args = ["show", f"--field={field_name}"]
+            if clip:
+                args.append("--clip")
+            if quiet:
+                args.append("--quiet")
+            args.extend(self._show_match_args(basic_regexp, fixed_strings))
+            args.append(item_name_or_id)
+            return self._run_command(args)
+        except LastPassError:
+            return None
+
+    def get_attachment(self, item_name_or_id: str, attach_id: str,
+                       clip: bool = False,
+                       quiet: bool = False) -> Optional[str]:
+        """Download an attachment from a vault entry.
+
+        Args:
+            item_name_or_id: Item name or numeric ID.
+            attach_id: Attachment ID as shown in ``lpass show --all`` output
+                (e.g. ``"1234567890-1"``).
+            clip: Copy the attachment content to the system clipboard.
+            quiet: Suppress printed output (useful with clip=True).
+
+        Returns:
+            Attachment content as a string, or None on failure.
+
+        Note:
+            The underlying subprocess call uses ``text=True``, so the content
+            is decoded as UTF-8. Binary (non-text) attachments will not
+            round-trip correctly; for those, invoke ``lpass show --attach``
+            directly and capture the raw bytes.
+        """
+        args = ["show", f"--attach={attach_id}"]
+        if clip:
+            args.append("--clip")
+        if quiet:
+            args.append("--quiet")
+        args.append(item_name_or_id)
+        try:
+            return self._run_command(args)
         except LastPassError:
             return None
 
     def get_item_json(self, item_name_or_id: str,
                       sync: Optional[str] = None,
-                      expand_multi: bool = False) -> Optional[Any]:
+                      expand_multi: bool = False,
+                      basic_regexp: bool = False,
+                      fixed_strings: bool = False) -> Optional[Any]:
         """Retrieve full item details as a parsed JSON object.
 
         Args:
@@ -290,6 +404,8 @@ class LastPassVault:
                 when None.
             expand_multi: If True, return data from all entries when the name
                 matches more than one item.
+            basic_regexp: Treat item_name_or_id as a basic regular expression.
+            fixed_strings: Treat item_name_or_id as a literal fixed string.
 
         Returns:
             The parsed JSON value (typically a list of dicts), or None on
@@ -301,6 +417,7 @@ class LastPassVault:
             args.append(f"--sync={sync}")
         if expand_multi:
             args.append("--expand-multi")
+        args.extend(self._show_match_args(basic_regexp, fixed_strings))
         args.append(item_name_or_id)
         try:
             output = self._run_command(args)
@@ -311,10 +428,21 @@ class LastPassVault:
             logging.error("Failed to parse JSON from lpass show: %s", e)
             return None
 
-    def get_item_details(self, item_name_or_id: str) -> Dict[str, str]:
-        """Retrieve full details for a specific item as a key/value dict."""
+    def get_item_details(self, item_name_or_id: str,
+                         basic_regexp: bool = False,
+                         fixed_strings: bool = False) -> Dict[str, str]:
+        """Retrieve full details for a specific item as a key/value dict.
+
+        Args:
+            item_name_or_id: Item name or numeric ID.
+            basic_regexp: Treat item_name_or_id as a basic regular expression.
+            fixed_strings: Treat item_name_or_id as a literal fixed string.
+        """
         try:
-            output = self._run_command(["show", "--all", item_name_or_id])
+            args = ["show", "--all"]
+            args.extend(self._show_match_args(basic_regexp, fixed_strings))
+            args.append(item_name_or_id)
+            output = self._run_command(args)
         except LastPassError:
             return {}
 
@@ -330,6 +458,7 @@ class LastPassVault:
     # ------------------------------------------------------------------
 
     def add(self, item_name: str, template: Optional[str] = None,
+            note_type: Optional[str] = None,
             sync: Optional[str] = None) -> bool:
         """Create a new vault entry non-interactively.
 
@@ -348,10 +477,15 @@ class LastPassVault:
                 e.g. "Work/Email".
             template: Entry content as a newline-separated key: value string.
                 If None, lpass will open an editor (interactive fallback).
+            note_type: Secure Note type identifier (e.g. ``"Server"``,
+                ``"Credit Card"``). Only applicable when creating a Secure
+                Note entry. Uses the lpass default note type when None.
             sync: Sync mode — "auto", "now", or "no".
         """
         self._validate_sync(sync)
         args = ["add", "--non-interactive"]
+        if note_type is not None:
+            args.append(f"--note-type={note_type}")
         if sync is not None:
             args.append(f"--sync={sync}")
         args.append(item_name)

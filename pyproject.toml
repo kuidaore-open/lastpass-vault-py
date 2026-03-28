@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lastpass-vault-py"
-version = "0.2.5"
+version = "0.3.0"
 authors = [
   { name="Paul Engler", email="kuidaore-open@kuidaore.ninja" },
 ]
@@ -24,10 +24,6 @@ dev = [
     "pytest>=7.0",
     "pytest-cov",
     "ruff",
-    "zxcvbn",
-]
-strength = [
-    "zxcvbn",
 ]
 
 [project.urls]
@@ -36,9 +32,6 @@ strength = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
-
-[tool.setuptools.package-data]
-"lastpass_vault.wordlists" = ["*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
